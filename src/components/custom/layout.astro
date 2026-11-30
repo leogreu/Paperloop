@@ -24,6 +24,17 @@ const { title, description, locale, continuous } = Astro.props;
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
         <meta name="generator" content={Astro.generator} />
         <title>{title} | Paperloop</title>
+        <script is:inline>
+            // Recovery links from Supabase may lead to any page, with the session or an error in
+            // the hash, which only the browser gets to see
+            {
+                const hash = new URLSearchParams(location.hash.slice(1));
+                const recovery = hash.get("type") === "recovery" || hash.has("error_code");
+                if (recovery && !location.pathname.startsWith("/auth/reset")) {
+                    location.replace("/auth/reset" + location.hash);
+                }
+            }
+        </script>
         <slot name="head"></slot>
         <ClientRouter />
     </head>

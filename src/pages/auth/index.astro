@@ -49,8 +49,8 @@ const i18n = getTranslations(locale);
                 <div class="grid gap-2">
                     <div class="flex items-center">
                         <Label htmlFor="password">Password</Label>
-                        {type === "login" && false &&
-                            <a href="#" class="ml-auto inline-block text-sm underline">
+                        {type === "login" &&
+                            <a href="/auth/reset" class="ml-auto inline-block text-sm underline">
                                 {i18n("forgot-password")}
                             </a>
                         }

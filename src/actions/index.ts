@@ -1,7 +1,7 @@
 import { defineAction, ActionError } from "astro:actions";
 import { and, db, eq, ApiKey, Document, DocumentValues } from "astro:db";
 import { z } from "astro:schema";
-import { supabase } from "@/lib/supabase";
+import { supabase, createRecoveryClient } from "@/lib/supabase";
 import { createGettingStarted } from "@/utils/content";
 import { generateApiKey, hashApiKey } from "@/utils/api-key";
 import { patchValues } from "@/utils/values";
@@ -46,6 +46,41 @@ export const server = {
                 context.cookies.delete("sb-refresh-token", { path: "/" });
                 return "/auth";
             }
+        }
+    }),
+    resetPassword: defineAction({
+        accept: "form",
+        input: z.object({
+            email: z.string().email()
+        }),
+        handler: async ({ email }, context) => {
+            // Succeeds for unknown addresses as well, so that it does not reveal who has an account
+            const { error } = await createRecoveryClient().auth.resetPasswordForEmail(email, {
+                redirectTo: `${context.url.origin}/auth/reset`
+            });
+            if (error) throw new ActionError({ code: "BAD_REQUEST" });
+        }
+    }),
+    updatePassword: defineAction({
+        accept: "json",
+        input: z.object({
+            access_token: z.string(),
+            refresh_token: z.string(),
+            password: z.string().min(6)
+        }),
+        handler: async ({ password, ...tokens }, context) => {
+            const client = createRecoveryClient();
+            // A malformed token is thrown rather than returned as an error
+            const { data } = await client.auth.setSession(tokens)
+                .catch(() => ({ data: { session: null } }));
+            if (!data.session) throw new ActionError({ code: "UNAUTHORIZED" });
+
+            const { error: rejected } = await client.auth.updateUser({ password });
+            if (rejected) throw new ActionError({ code: "BAD_REQUEST" });
+
+            const { access_token, refresh_token } = data.session;
+            context.cookies.set("sb-access-token", access_token, { path: "/" });
+            context.cookies.set("sb-refresh-token", refresh_token, { path: "/" });
         }
     }),
     createDocument: defineAction({

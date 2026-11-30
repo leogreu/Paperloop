@@ -1,0 +1,159 @@
+---
+import "@/styles/globals.css";
+import { actions } from "astro:actions";
+import { CircleAlert, MailCheck } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+    Card,
+    CardHeader,
+    CardTitle,
+    CardDescription,
+    CardContent,
+} from "@/components/ui/card";
+
+import Layout from "@/components/custom/layout.astro";
+import { getPreferredLocale, getTranslations } from "@/utils/i18n";
+
+const result = Astro.getActionResult(actions.resetPassword);
+const locale = getPreferredLocale(Astro.request.headers);
+const i18n = getTranslations(locale);
+---
+
+<Layout title={i18n("reset")} description="reset">
+    <div class="h-full flex items-center justify-center">
+        <form id="request" action={actions.resetPassword} method="POST" data-astro-reload>
+            <Card className="max-w-sm">
+                <CardHeader>
+                    <CardTitle className="text-2xl">
+                        {i18n("reset")}
+                    </CardTitle>
+                    <CardDescription>
+                        {i18n("reset-text")}
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-4">
+                    <div class="grid gap-2">
+                        <Label htmlFor="email">Email</Label>
+                        <Input id="email" name="email" type="email" required />
+                    </div>
+                    {result && !result.error &&
+                        <Alert className="bg-secondary">
+                            <MailCheck className="h-4 w-4" />
+                            <AlertTitle>
+                                {i18n("reset-sent")}
+                            </AlertTitle>
+                            <AlertDescription>
+                                {i18n("reset-sent-text")}
+                            </AlertDescription>
+                        </Alert>
+                    }
+                    {result?.error &&
+                        <Alert className="bg-secondary">
+                            <CircleAlert className="h-4 w-4" />
+                            <AlertTitle>
+                                {i18n("error")}
+                            </AlertTitle>
+                            <AlertDescription>
+                                {i18n("reset-error")}
+                            </AlertDescription>
+                        </Alert>
+                    }
+                    <Alert id="expired" className="bg-secondary" hidden>
+                        <CircleAlert className="h-4 w-4" />
+                        <AlertTitle>
+                            {i18n("error")}
+                        </AlertTitle>
+                        <AlertDescription>
+                            {i18n("reset-expired")}
+                        </AlertDescription>
+                    </Alert>
+                    <Button type="submit" className="w-full">
+                        {i18n("reset-send")}
+                    </Button>
+                </CardContent>
+            </Card>
+        </form>
+        <form id="update" hidden>
+            <Card className="max-w-sm">
+                <CardHeader>
+                    <CardTitle className="text-2xl">
+                        {i18n("new-password")}
+                    </CardTitle>
+                    <CardDescription>
+                        {i18n("new-password-text")}
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-4">
+                    <div class="grid gap-2">
+                        <Label htmlFor="password">Password</Label>
+                        <Input
+                            id="password"
+                            name="password"
+                            type="password"
+                            autoComplete="new-password"
+                            minLength={6}
+                            required
+                        />
+                    </div>
+                    <Alert id="rejected" className="bg-secondary" hidden>
+                        <CircleAlert className="h-4 w-4" />
+                        <AlertTitle>
+                            {i18n("error")}
+                        </AlertTitle>
+                        <AlertDescription>
+                            {i18n("new-password-error")}
+                        </AlertDescription>
+                    </Alert>
+                    <Button type="submit" className="w-full">
+                        {i18n("new-password-save")}
+                    </Button>
+                </CardContent>
+            </Card>
+        </form>
+    </div>
+</Layout>
+
+<script>
+    import { actions } from "astro:actions";
+
+    document.addEventListener("astro:page-load", () => {
+        const request = document.querySelector<HTMLFormElement>("form#request");
+        const update = document.querySelector<HTMLFormElement>("form#update");
+        if (!request || !update || !location.hash) return;
+
+        // The hash is removed right away to keep the session out of the history
+        const hash = new URLSearchParams(location.hash.slice(1));
+        history.replaceState(history.state, "", location.pathname);
+
+        const access_token = hash.get("access_token");
+        const refresh_token = hash.get("refresh_token");
+        const expired = request.querySelector<HTMLElement>("#expired")!;
+        const rejected = update.querySelector<HTMLElement>("#rejected")!;
+
+        if (!access_token || !refresh_token) {
+            expired.hidden = !hash.has("error_code");
+            return;
+        }
+
+        request.hidden = true;
+        update.hidden = false;
+
+        update.addEventListener("submit", async event => {
+            event.preventDefault();
+
+            const password = String(new FormData(update).get("password"));
+            const { error } = await actions.updatePassword({ access_token, refresh_token, password });
+            if (!error) return location.assign("/docs");
+
+            // Without a valid session, only a new link helps, while another password may do otherwise
+            const invalid = error.code === "UNAUTHORIZED";
+            request.hidden = !invalid;
+            update.hidden = invalid;
+            expired.hidden = !invalid;
+            rejected.hidden = invalid;
+        });
+    });
+</script>
