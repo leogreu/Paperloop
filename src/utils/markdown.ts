@@ -1,7 +1,18 @@
 import markdownit from "markdown-it";
 import attrs from "markdown-it-attrs";
-import { evaluate, format } from "mathjs/number";
+import { all, create } from "mathjs/number";
 import { parse } from "yaml";
+
+// == and != compare text as text, e.g. Salutation == "Mr.", which mathjs would otherwise try to
+// read as numbers and fail; a number and its text still count as equal
+const math = create(all);
+const { equal, unequal } = math;
+const textual = (a: unknown, b: unknown) => typeof a === "string" || typeof b === "string";
+math.import({
+    equal: (a: never, b: never) => textual(a, b) ? String(a) === String(b) : equal(a, b),
+    unequal: (a: never, b: never) => textual(a, b) ? String(a) !== String(b) : unequal(a, b)
+}, { override: true });
+const { evaluate, format } = math;
 
 const md = markdownit({
     html: true,
@@ -20,8 +31,11 @@ const formats = "currency|number|date";
 const suffix = String.raw`(?::((?:${formats})\([^\]\r\n]*\)|${formats}))?\](?!\()(?:\{([^}]*)\})?`;
 // The name may be omitted when the result is only rendered and not referenced elsewhere
 const computed = new RegExp(String.raw`\[([^\s=?\]]*)=([^\]\r\n]+?)${suffix}`, "g");
+// A list of choices ([Name:First|Second]) turns the field into a dropdown; it takes at least one |,
+// which sets it apart from a format, and may be followed by one
+const choices = String.raw`(?::([^\]|:\r\n]*(?:\|[^\]|:\r\n]*)+))?`;
 // An empty fallback ([Name??]) marks an optional field, which prints nothing while it is empty
-const placeholders = new RegExp(String.raw`\[([^\s:?\]]+)(?:\?\?(=?)([^\]\r\n]*?))?${suffix}`, "g");
+const placeholders = new RegExp(String.raw`\[([^\s:?\]]+)(?:\?\?(=?)([^\]\r\n]*?))?${choices}${suffix}`, "g");
 
 // A line carrying [#Counter=From..To] is repeated once per counter value, with the lower bound
 // defaulting to 1 ([#Counter=To]); {Counter} or {Counter-1} insert the value anywhere in the line
@@ -33,8 +47,9 @@ const wildcards = /(?<![\p{L}\p{N}_])([\p{L}\p{N}_]+)_\*/gu;
 
 export const encodeHTML = (value: string) => md.utils.escapeHtml(value);
 
-// Additionally encodes line breaks, which would otherwise break inline HTML during markdown parsing
-export const encodeAttribute = (value: string) => encodeHTML(value).replace(/\r\n?|\n/g, "&#10;");
+// Additionally encodes line breaks, which would otherwise break inline HTML during markdown parsing,
+// and pipes, which would split a table cell
+export const encodeAttribute = (value: string) => encodeHTML(value).replace(/\r\n?|\n/g, "&#10;").replace(/\|/g, "&#124;");
 
 // Turns a trailing {.foo .bar} attribute block into a class list (e.g. "foo bar")
 const parseClasses = (attributes?: string) => (attributes ?? String())
@@ -124,6 +139,7 @@ export const markdownToHTML = (value: string, values: Record<string, string>) =>
     const fallbacks: Record<string, [string, string]> = {};
     const expressions: Record<string, [string, string]> = {};
     const calculations: Record<string, string> = {};
+    const lists: Record<string, string> = {};
     const replaced = expanded
         // Must run before the placeholder pass, which would otherwise consume [?name] tokens
         .replace(optionals, (_, key, assign, expression, heading) => {
@@ -149,7 +165,7 @@ export const markdownToHTML = (value: string, values: Record<string, string>) =>
             if (key) calculations[key] = expression;
             return renderEditable(attributes, { expression, placeholder: key, format }, "readonly");
         })
-        .replace(placeholders, (_, key, assign, fallback, format, attributes) => {
+        .replace(placeholders, (_, key, assign, fallback, choices, format, attributes) => {
             // A calculated name shows its result at every occurrence, and stays read-only there
             const expression = calculations[key];
             if (expression) return renderEditable(attributes, { expression, placeholder: key, format }, "readonly");
@@ -158,10 +174,14 @@ export const markdownToHTML = (value: string, values: Record<string, string>) =>
             if (fallback !== undefined) fallbacks[key] = [assign, fallback];
             else [assign, fallback] = fallbacks[key] ?? [assign, fallback];
 
+            // And so do the choices, so that every occurrence offers the same dropdown
+            choices = lists[key] ??= choices;
+
             return renderEditable(attributes, {
                 value: values[key] ?? (assign ? fallback : String()),
                 placeholder: key,
                 [assign ? "default" : "fallback"]: fallback,
+                choices,
                 format
             }, "underline");
         });
@@ -426,7 +446,7 @@ export const updateMargins = (value: string, values: Record<string, string>) => 
                     return String();
                 }
             })
-            .replace(placeholders, (_, name, _assign, fallback, format) => {
+            .replace(placeholders, (_, name, _assign, fallback, _choices, format) => {
                 const resolved = displayValue(values[name] ?? String()) || fallback || String();
                 return format ? applyFormat(resolved, format) : resolved;
             }));
