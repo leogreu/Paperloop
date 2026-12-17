@@ -82,6 +82,14 @@ export class ContentEditable extends HTMLElement {
                 cursor: default;
             }
 
+            /* A calculation is not clicked into, so one without a name leaves no gap in the text
+               while it cannot be resolved; printing keeps its box */
+            @media screen {
+                :host([readonly]) [contenteditable]:empty {
+                    min-width: 0;
+                }
+            }
+
             /* An expression resolving to an empty string is no field to be filled, but simply gone */
             :host([expression][value=""]) {
                 display: none;
