@@ -151,8 +151,10 @@ export class ContentEditable extends HTMLElement {
                     print-color-adjust: exact;
                 }
 
+                /* A zero-width space keeps the line, so the box of a calculation, which is not
+                   editable, is as high as that of a field */
                 [contenteditable]:empty:before {
-                    content: "";
+                    content: "\\200b";
                 }
 
                 /* Fallbacks are printed as normal text instead of a to-be-filled box */
