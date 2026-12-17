@@ -36,6 +36,8 @@ export class ContentEditable extends HTMLElement {
     get styles() {
         // A dropdown whose empty entry is chosen, the counterpart of an empty text field
         const empty = `select:has(option[value=""]:checked)`;
+        // Either kind of field while it is empty, which prints as a box to fill in
+        const blank = `:is([contenteditable]:empty, ${empty})`;
 
         return `
             :host {
@@ -138,17 +140,23 @@ export class ContentEditable extends HTMLElement {
             }
 
             @media print {
+                select,
                 :host([underline]) [contenteditable]:not(:empty),
-                :host([fallback]) [contenteditable]:empty {
+                :host([fallback]) ${blank} {
                     text-decoration: none;
                 }
 
-                [contenteditable]:empty {
+                ${blank} {
                     min-width: 7.5rem;
                     background-color: color-mix(in srgb, hsl(var(--placeholder)), white 50%);
                     border-radius: var(--radius);
                     -webkit-print-color-adjust: exact;
                     print-color-adjust: exact;
+                }
+
+                /* The box of a dropdown hides the name of its empty entry */
+                ${empty} {
+                    color: transparent;
                 }
 
                 /* A zero-width space keeps the line, so the box of a calculation, which is not
@@ -158,9 +166,13 @@ export class ContentEditable extends HTMLElement {
                 }
 
                 /* Fallbacks are printed as normal text instead of a to-be-filled box */
-                :host([fallback]) [contenteditable]:empty {
+                :host([fallback]) ${blank} {
                     min-width: unset;
                     background-color: unset;
+                }
+
+                :host([fallback]) ${empty} {
+                    color: inherit;
                 }
 
                 :host([fallback]) [contenteditable]:empty:before {
@@ -171,26 +183,6 @@ export class ContentEditable extends HTMLElement {
                 /* An empty fallback prints nothing at all, not even the placeholder name */
                 :host([fallback=""]) [contenteditable]:empty:before {
                     content: "";
-                }
-
-                /* A dropdown prints like a text field: its entry as text, or a box to fill in */
-                select, :host([fallback]) ${empty} {
-                    text-decoration: none;
-                }
-
-                ${empty} {
-                    min-width: 7.5rem;
-                    color: transparent;
-                    background-color: color-mix(in srgb, hsl(var(--placeholder)), white 50%);
-                    border-radius: var(--radius);
-                    -webkit-print-color-adjust: exact;
-                    print-color-adjust: exact;
-                }
-
-                :host([fallback]) ${empty} {
-                    min-width: unset;
-                    color: inherit;
-                    background-color: unset;
                 }
 
                 :host([fallback=""]) ${empty} {
