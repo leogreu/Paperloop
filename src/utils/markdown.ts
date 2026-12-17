@@ -6,12 +6,10 @@ import { parse } from "yaml";
 // == and != compare text as text, e.g. Salutation == "Mr.", which mathjs would otherwise try to
 // read as numbers and fail; a number and its text still count as equal
 const math = create(all);
-const { equal, unequal } = math;
-const textual = (a: unknown, b: unknown) => typeof a === "string" || typeof b === "string";
-math.import({
-    equal: (a: never, b: never) => textual(a, b) ? String(a) === String(b) : equal(a, b),
-    unequal: (a: never, b: never) => textual(a, b) ? String(a) !== String(b) : unequal(a, b)
-}, { override: true });
+const { equal } = math;
+const same = (a: unknown, b: unknown) =>
+    typeof a === "string" || typeof b === "string" ? String(a) === String(b) : equal(a as never, b as never);
+math.import({ equal: same, unequal: (a: unknown, b: unknown) => !same(a, b) }, { override: true });
 const { evaluate, format } = math;
 
 const md = markdownit({
