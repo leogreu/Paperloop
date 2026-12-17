@@ -1,13 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { markdownToHTML, updateMargins } from "@/utils/markdown";
 import { ContentEditable } from "@/components/custom/content-editable";
-import { placeholder, placeholders, renderDocument, resetFormatting } from "./helpers";
-
-const editable = (attributes: Record<string, string>) => {
-    const element = document.createElement("content-editable");
-    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
-    return element;
-};
+import { editable, placeholder, placeholders, renderDocument, resetFormatting } from "./helpers";
 
 const entries = (element: ContentEditable) => [...element.select!.options].map(option => option.value);
 

@@ -12,6 +12,13 @@ export const renderDocument = (markdown: string, values: Record<string, string> 
     return root;
 };
 
+// A single field as the component renders it, with its attributes set in the given order
+export const editable = (attributes: Record<string, string>) => {
+    const element = document.createElement("content-editable");
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+    return element;
+};
+
 export const placeholder = (root: ParentNode, name: string) =>
     root.querySelector(`content-editable[placeholder="${name}"]`);
 
