@@ -1,11 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ContentEditable } from "@/components/custom/content-editable";
-
-const editable = (attributes: Record<string, string>) => {
-    const element = document.createElement("content-editable");
-    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
-    return element;
-};
+import { editable } from "./helpers";
 
 describe("display", () => {
     test("shows a ?-prefixed value without its prefix, formatted as usual", () => {

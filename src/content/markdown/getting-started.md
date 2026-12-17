@@ -110,6 +110,12 @@ Placeholders with the same name share their value automatically.
 
 The values you enter are saved with the document, so they show up in every browser and on every device, and are shared by all of its versions.
 
+If a placeholder only allows certain values, list them after a colon, separated by `|`. It then becomes a dropdown to choose from, and stays empty until you do.
+
+**Example:** We ship your order by [Delivery:Standard|Express] delivery.
+
+Choices may contain spaces, but no `|`, `:` or `]`. Like fallbacks, they are defined at the first occurrence of a placeholder and then apply to all of them, and they combine with a fallback and a format option, both explained in section 12, as in `[Price??=1200:1200|2400:currency]`.
+
 ---
 
 ## 11. Optional blocks
@@ -193,6 +199,10 @@ To add up such optional prices anyway, e.g. for a separate sum of optional servi
 Expressions can also result in text rather than a number. Wrap it in straight quotes (single or double), which may contain spaces and colons, and use a condition to decide between two of them, e.g. to show a label only while a placeholder is still empty.
 
 **Example:** [Intro=Amount ? "" : "Optional: "][Amount??500:currency]
+
+Text can be compared as well, with `==` and `!=`, so that a sentence follows the entry chosen in a dropdown.
+
+**Example:** Your order arrives within [=Delivery == "Express" ? "one day" : "three to five days"].
 
 If you do not need the result anywhere else, you can leave out the name entirely and simply write `[=Condition ? "Yes" : "No"]`. A condition can also reference an optional block by its name, which is true while the block is included. Please note that a placeholder containing `0` counts as not filled in, just like an empty one.
 
@@ -278,7 +288,7 @@ Instead of filling in a document field by field, you can also fill it in at once
 
 The object is flat, with the names of your placeholders as keys. An optional block is included with `"?name": true` and excluded with `false`. Blocks that always follow their expression (a single `=`) cannot be set this way. Fields in repeated rows are addressed by their full name, like `Fee_2`. Calculated names are left out, as they are always calculated anew.
 
-Values are entered raw, just like you would type them into a field: numbers without thousands separators, currency symbols or units (`1200.5` or `"1200,5"`, but not `"1.200,50 €"`), and dates as `"2026-10-06"`. The format options take care of displaying them nicely. A line break within a value, as in a multi-line address, is written as `\n`, e.g. `"Address": "Main Street 1\n12345 Springfield"`. A value that is only shown, like `?2400`, is written as text: `"?2400"`.
+Values are entered raw, just like you would type them into a field: numbers without thousands separators, currency symbols or units (`1200.5` or `"1200,5"`, but not `"1.200,50 €"`), and dates as `"2026-10-06"`. The format options take care of displaying them nicely. A line break within a value, as in a multi-line address, is written as `\n`, e.g. `"Address": "Main Street 1\n12345 Springfield"`. A value that is only shown, like `?2400`, is written as text: `"?2400"`. For a dropdown, pass one of its choices exactly as it is written in the document, e.g. `"Delivery": "Express"`.
 
 Please note that importing replaces all values of the document. And as values are stored under the names of their placeholders, renaming a placeholder in the document leaves its previous value behind.
 
@@ -330,6 +340,7 @@ When a document does not show what you expect, one of the following is usually t
 - **A calculation shows its name instead of a result:** a placeholder it references is still empty and has no fallback, or a calculation it builds on cannot be resolved either.
 - **A total is lower than expected:** a value sits in an excluded block, starts with `?`, or is `0`, all of which count as zero.
 - **A block ignores an imported or clicked state:** it follows its expression with a single `=`, or the expression references a name with a hyphen.
+- **A fallback is cut off and its field became a dropdown:** it contains a colon with a `|` further on, which reads as a list of choices. Rephrase it without one of the two.
 - **A field shows its name in gray:** it is still empty, and is printed as an empty box to fill in. Give it a fallback, or mark it as optional with `[Name??]` to print nothing instead.
 
 ---
